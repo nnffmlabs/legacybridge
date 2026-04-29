@@ -9,6 +9,7 @@ from tree_sitter import Language, Parser
 from legacybridge.exceptions import ParseError
 from legacybridge.ir.models import IRDocument, IRMetadata
 from legacybridge.plugins.base import ParserPlugin
+from legacybridge.plugins.cobol.ir_builder import COBOLIRBuilder
 
 _GRAMMAR_DIR = Path(__file__).resolve().parent.parent.parent / "_grammars"
 _COBOL_SO = _GRAMMAR_DIR / "cobol.so"
@@ -46,12 +47,10 @@ class COBOLParserPlugin(ParserPlugin):
             errors = self._collect_errors(tree.root_node)
             raise ParseError(errors, filename)
 
-        metadata = self._extract_metadata(tree.root_node, source)
-        return IRDocument(
-            metadata=metadata,
-            source_language="cobol",
-            source_file=filename,
-        )
+        builder = COBOLIRBuilder(source)
+        doc = builder.build(tree)
+        doc.source_file = filename
+        return doc
 
     def _collect_errors(self, node) -> list[dict[str, int | str]]:
         """Recursively collect ERROR nodes from the parse tree."""
