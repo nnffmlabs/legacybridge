@@ -1,0 +1,88 @@
+"""COBOL parser plugin — tree-sitter-cobol integration."""
+from __future__ import annotations
+
+import ctypes
+from pathlib import Path
+
+from tree_sitter import Language, Parser
+
+from legacybridge.exceptions import ParseError
+from legacybridge.ir.models import IRDocument, IRMetadata
+from legacybridge.plugins.base import ParserPlugin
+
+_GRAMMAR_DIR = Path(__file__).resolve().parent.parent.parent / "_grammars"
+_COBOL_SO = _GRAMMAR_DIR / "cobol.so"
+
+
+def _load_cobol_language() -> Language:
+    """Load the COBOL tree-sitter grammar from the compiled .so."""
+    if not _COBOL_SO.exists():
+        raise RuntimeError(
+            f"COBOL grammar not found at {_COBOL_SO}. "
+            "Run the build script to compile tree-sitter-cobol."
+        )
+    lib = ctypes.CDLL(str(_COBOL_SO))
+    fn = lib.tree_sitter_COBOL
+    fn.restype = ctypes.c_void_p
+    ptr = fn()
+    return Language(ptr)
+
+
+class COBOLParserPlugin(ParserPlugin):
+    """COBOL parser using tree-sitter-cobol grammar."""
+
+    language_name = "cobol"
+    supported_extensions = [".cbl", ".cob", ".cpy"]
+
+    def __init__(self) -> None:
+        self._language = _load_cobol_language()
+        self._parser = Parser(self._language)
+
+    def parse(self, source: str, filename: str = "<input>") -> IRDocument:
+        """Parse COBOL source and return a minimal IRDocument."""
+        tree = self._parser.parse(source.encode("utf-8"))
+
+        if tree.root_node.has_error:
+            errors = self._collect_errors(tree.root_node)
+            raise ParseError(errors, filename)
+
+        metadata = self._extract_metadata(tree.root_node, source)
+        return IRDocument(
+            metadata=metadata,
+            source_language="cobol",
+            source_file=filename,
+        )
+
+    def _collect_errors(self, node) -> list[dict[str, int | str]]:
+        """Recursively collect ERROR nodes from the parse tree."""
+        errors: list[dict[str, int | str]] = []
+        if node.type == "ERROR":
+            errors.append({
+                "line": node.start_point[0] + 1,
+                "column": node.start_point[1] + 1,
+                "message": f"Unexpected token near '{node.text[:50].decode('utf-8', errors='replace')}'",
+            })
+        for child in node.children:
+            errors.extend(self._collect_errors(child))
+        return errors or [{"line": 0, "column": 0, "message": "Unknown parse error"}]
+
+    def _extract_metadata(self, root, source: str) -> IRMetadata:
+        """Extract program-id and author from IDENTIFICATION DIVISION."""
+        program_id = None
+        author = None
+
+        for child in root.children:
+            if child.type == "program_definition":
+                for section in child.children:
+                    if "identification" in section.type.lower():
+                        for node in section.children:
+                            # Direct program_name node
+                            if node.type == "program_name":
+                                program_id = source[node.start_byte:node.end_byte]
+                            # Author from author_section
+                            elif node.type == "author_section":
+                                for sub in node.children:
+                                    if sub.type == "comment_entry" and sub.text.strip():
+                                        author = source[sub.start_byte:sub.end_byte].strip()
+
+        return IRMetadata(program_id=program_id, author=author)
