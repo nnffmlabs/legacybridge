@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import warnings
 from pathlib import Path
 
 from tree_sitter import Language, Parser
@@ -26,7 +27,9 @@ def _load_cobol_language() -> Language:
     fn = lib.tree_sitter_COBOL
     fn.restype = ctypes.c_void_p
     ptr = fn()
-    return Language(ptr)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return Language(ptr)
 
 
 class COBOLParserPlugin(ParserPlugin):

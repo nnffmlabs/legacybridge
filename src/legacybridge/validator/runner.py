@@ -8,7 +8,8 @@ from pathlib import Path
 
 
 class TestRunResult:
-    """Result of running a generated test suite."""
+    """Result of running a generated test suite. (Not a pytest test class.)"""
+    __test__ = False  # Tell pytest to skip this
 
     def __init__(
         self,
