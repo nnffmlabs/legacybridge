@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "legacybridge"
@@ -9,7 +9,6 @@ description = "AI-powered legacy code translator (COBOL \u2192 Python)"
 requires-python = ">=3.11"
 dependencies = [
     "tree-sitter>=0.22",
-    "tree-sitter-cobol>=0.1.0",
     "litellm>=1.0",
     "typer>=0.12",
     "pydantic>=2.0",
