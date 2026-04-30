@@ -2,15 +2,23 @@
 
 AI-powered legacy code translator — **COBOL → Python**.
 
-Translates COBOL source files into idiomatic, functionally equivalent Python code using a hybrid AST + LLM approach with automated semantic validation.
+Translates COBOL source files into idiomatic, functionally equivalent Python code using a **3-stage hybrid pipeline** with automated semantic validation.
+
+## How It Works
+
+1. **AST Emitter** (deterministic) — Generates structurally correct Python from the intermediate representation. No LLM, no hallucination risk.
+2. **LLM Refiner** (optional) — Polishes the emitted code: adds type hints, docstrings, error handling, idiomatic Python patterns.
+3. **Validator** — Auto-generates pytest suite to verify correctness.
 
 ## Features
 
 - 🔍 **COBOL-85 parsing** via tree-sitter (NIST-tested grammar)
-- 🧠 **LLM-powered translation** with configurable provider (OpenAI, Anthropic, Ollama)
+- 🏗️ **3-stage pipeline** — deterministic AST emitter → optional LLM refinement → validation
+- 🧠 **LLM-powered refinement** with configurable provider (OpenAI, Anthropic, Ollama)
 - ✅ **Semantic validation** — auto-generated pytest suite verifies correctness
 - 🔌 **Plugin architecture** — designed for RPG, Fortran, and future languages
 - 🖥️ **CLI** — simple commands with Rich output
+- 📊 **134 tests** — unit + E2E, all passing
 
 ## Installation
 
@@ -23,11 +31,14 @@ pip install -e ".[dev]"
 ### Translate COBOL to Python
 
 ```bash
-# Translate to stdout
+# Translate to stdout (with LLM refinement)
 legacybridge translate bank.cbl
 
 # Translate to file with validation
 legacybridge translate bank.cbl -o bank.py
+
+# Emitter only (no LLM, deterministic output)
+legacybridge translate bank.cbl --no-refine
 
 # Show IR without translating
 legacybridge translate bank.cbl --dry-run
@@ -70,10 +81,16 @@ export LEGACYBRIDGE_API_KEY=sk-...
 ## Architecture
 
 ```
-COBOL Source → tree-sitter Parser → IR (JSON) → LLM Translation → Python Code
-                                         ↓
-                                  Semantic Validator
-                                  (auto-generated tests)
+COBOL Source → Preprocessor → tree-sitter Parser → IR (Pydantic)
+                                                    ↓
+                                            PythonEmitter (Stage 1)
+                                            (deterministic AST → Python)
+                                                    ↓
+                                            LLM Refiner (Stage 2)
+                                            (idiomatic Python polishing)
+                                                    ↓
+                                            Semantic Validator (Stage 3)
+                                            (auto-generated pytest suite)
 ```
 
 ### Plugin System
