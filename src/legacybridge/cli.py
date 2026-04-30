@@ -40,6 +40,7 @@ def translate(
     output: Path | None = typer.Option(None, "-o", "--output", help="Output file (default: stdout)"),
     language: str | None = typer.Option(None, "-l", "--language", help="Source language (auto-detected)"),
     validate_flag: bool = typer.Option(True, "--validate/--no-validate", help="Run semantic validation"),
+    refine_flag: bool = typer.Option(True, "--refine/--no-refine", help="Use LLM refinement (Stage 2)"),
     report: bool = typer.Option(False, "--report", help="Generate translation report"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show IR without translating"),
     verbose: bool = typer.Option(False, "-v", "--verbose", help="Verbose output"),
@@ -83,7 +84,7 @@ def translate(
     try:
         engine = TranslationEngine(config)
         with Progress(SpinnerColumn(), TextColumn("[bold blue]Translating..."), console=console, transient=True):
-            result = engine.translate(ir)
+            result = engine.translate(ir, refine=refine_flag, cobol_source=source_text)
     except TranslationError as e:
         console.print(f"[red]Translation error:[/red] {e}")
         raise typer.Exit(code=1)
