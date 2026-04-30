@@ -8,25 +8,46 @@ import pytest
 from typer.testing import CliRunner
 
 from legacybridge.cli import app
+from legacybridge.translator.engine import TranslationEngine
 
 
 runner = CliRunner()
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
+MOCK_PYTHON_OUTPUT = '''"""Translated from INTEREST-CALCULATOR."""
+from decimal import Decimal
+
+
+def main_program():
+    principal = Decimal("10000.00")
+    rate = Decimal("5.00")
+    years = 10
+    interest = principal * rate * years / 100
+    total = principal + interest
+    print(f"INTEREST: {interest}")
+    print(f"TOTAL: {total}")
+'''
+
 
 class TestTranslateCommand:
+    def _mock_llm(self):
+        """Create a mock that patches _get_llm_caller for CLI tests."""
+        return patch.object(TranslationEngine, "_get_llm_caller", return_value=lambda prompt: MOCK_PYTHON_OUTPUT)
+
     def test_translate_stdout(self, tmp_path):
         """Test basic translation to stdout."""
         source = FIXTURES / "sample1_interest.cbl"
-        result = runner.invoke(app, ["translate", str(source), "--no-validate"])
+        with self._mock_llm():
+            result = runner.invoke(app, ["translate", str(source), "--no-validate"])
         assert result.exit_code == 0
 
     def test_translate_to_file(self, tmp_path):
         """Test translation with output file."""
         source = FIXTURES / "sample1_interest.cbl"
         output = tmp_path / "output.py"
-        result = runner.invoke(app, ["translate", str(source), "-o", str(output), "--no-validate"])
+        with self._mock_llm():
+            result = runner.invoke(app, ["translate", str(source), "-o", str(output), "--no-validate"])
         assert result.exit_code == 0
         assert output.exists()
         content = output.read_text()
@@ -47,7 +68,8 @@ class TestTranslateCommand:
     def test_translate_verbose(self):
         """Test verbose output."""
         source = FIXTURES / "sample1_interest.cbl"
-        result = runner.invoke(app, ["translate", str(source), "--no-validate", "-v"])
+        with self._mock_llm():
+            result = runner.invoke(app, ["translate", str(source), "--no-validate", "-v"])
         assert result.exit_code == 0
 
 
